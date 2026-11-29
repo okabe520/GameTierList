@@ -52,7 +52,7 @@ class ProviderTests(unittest.TestCase):
     def test_multiple_sgdb_games_keep_game_and_cover_ids_distinct(self):
         from time import monotonic
         games = {"success": True, "data": [{"id": 1, "name": "Fiction II"}, {"id": 2, "name": "Fiction"}]}
-        grids = {"success": True, "data": [{"id": 20, "url": "https://cdn.steamgriddb.com/grid/test.png"}]}
+        grids = {"success": True, "data": [{"id": 20, "url": "https://cdn2.steamgriddb.com/grid/test.png"}]}
         with (patch.dict(os.environ, {"SGDB_API_KEY": "synthetic-test-value"}),
               patch.object(providers, "get_json", side_effect=[games, grids, grids])):
             results = providers.steamgriddb("Fiction", monotonic() + 5)

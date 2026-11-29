@@ -17,16 +17,14 @@
                 <button id="other-year" class="secondary">选择其他年份</button>
                 <button id="undo" class="secondary" disabled>撤销</button>
                 <button id="redo" class="secondary" disabled>重做</button>
-                <details class="archive-menu">
-                    <summary>存档</summary>
-                    <div>
-                        <button id="export-year" class="secondary">备份本年 JSON</button>
-                        <button id="export-all" class="secondary">备份全部年份 JSON</button>
-                        <button id="import" class="secondary">导入 JSON</button>
-                        <button id="clear-year" class="danger">清空本年榜单</button>
-                        <input type="file" id="file-input" accept=".json,application/json" hidden>
-                    </div>
-                </details>
+                <button id="archive-toggle" class="secondary" aria-expanded="false" aria-controls="archive-panel">存档</button>
+                <div id="archive-panel" hidden>
+                    <button id="export-year" class="secondary">备份本年 JSON</button>
+                    <button id="export-all" class="secondary">备份全部年份 JSON</button>
+                    <button id="import" class="secondary">导入 JSON</button>
+                    <button id="clear-year" class="danger">清空本年榜单</button>
+                    <input type="file" id="file-input" accept=".json,application/json" hidden>
+                </div>
             </div>
             <div class="notice" id="legacy" hidden>
                 <span id="legacy-message">发现旧版浏览器存档，请确认它所属的年份。</span>

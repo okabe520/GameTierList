@@ -36,10 +36,18 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 .status.error, .provider-note.warning { color: #ffb8b8; }
 .status { min-height: 20px; margin: 10px 0; overflow-wrap: anywhere; }
 .notice { margin-top: 10px; background: #30291b; padding: 8px 12px; border-radius: 6px; }
-.archive-menu { margin-left: auto; position: relative; }
-.archive-menu > summary { background: #3b3b3b; padding: 10px 14px; border-radius: 6px; }
-.archive-menu > div { display: grid; z-index: 12; gap: 5px; position: absolute; min-width: 174px;
-    right: 0; top: calc(100% + 6px); background: #292929; padding: 8px; border: 1px solid #555; border-radius: 8px; }
+#archive-toggle { margin-left: auto; }
+#archive-panel {
+    flex: 0 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+    border: 1px solid #454545;
+    border-radius: 8px;
+    background: #282828;
+}
+#archive-panel button { font-size: 14px; }
 .search-form, .add-controls { justify-content: center; }
 .search-form { margin-bottom: 10px; flex-wrap: nowrap; }
 .search-form input { flex: 0 1 430px; min-width: 30px; }
@@ -89,8 +97,7 @@ dialog input { width: 100%; margin: 5px 0 10px; }
     #search-results { grid-template-columns: 1fr; gap: 0; }
 }
 @media (max-width: 520px) {
+    #archive-panel button { flex: 1 1 135px; }
     .tier-content { min-height: 104px; gap: 6px; padding: 6px; }
-    .archive-menu { margin-left: 0; }
-    .archive-menu > div { right: auto; left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

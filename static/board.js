@@ -356,6 +356,11 @@ function on(id, type, handler) {
     el(id).addEventListener(type, handler);
 }
 
+on("archive-toggle", "click", () => {
+    const panel = el("archive-panel");
+    panel.hidden = !panel.hidden;
+    el("archive-toggle").setAttribute("aria-expanded", String(!panel.hidden));
+});
 on("board-year", "change", event => {
     if (busy || unsafe) { el("board-year").value = year; return; }
     setYear(event.target.value);

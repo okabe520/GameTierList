@@ -14,7 +14,7 @@ STEAM_HOSTS = {
     "shared.fastly.steamstatic.com", "cdn.akamai.steamstatic.com",
     "cdn.fastly.steamstatic.com", "shared.steamstatic.com",
 }
-IMAGE_HOSTS = STEAM_HOSTS | {"cdn.steamgriddb.com", "lain.bgm.tv"}
+IMAGE_HOSTS = STEAM_HOSTS | {"cdn.steamgriddb.com", "cdn2.steamgriddb.com", "lain.bgm.tv"}
 USER_AGENT = "okabe520/GameTierList (https://github.com/okabe520/GameTierList)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"}
 TIMEOUT = (2, 3)

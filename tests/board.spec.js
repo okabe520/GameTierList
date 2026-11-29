@@ -106,8 +106,8 @@ async function setYear(page, year) {
 }
 
 async function backupAction(page, name) {
-    const menu = page.locator("details.archive-menu");
-    if (!await menu.getAttribute("open") && !await menu.evaluate(node => node.open)) await menu.locator("summary").click();
+    const toggle = page.getByRole("button", {name: "存档", exact: true});
+    if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
     await page.getByRole("button", {name, exact: true}).click();
 }
 
@@ -445,4 +445,25 @@ test("live lookup can add an actual Steam cover and export it locally", async ({
     expect((await readFile(await png.path())).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     await page.reload();
     await expect(page.locator("#tier-top .game-card")).toHaveCount(1);
+});
+
+test("keeps the expanded archive menu inside its controls on desktop and mobile", async ({page}) => {
+    await page.goto("/");
+    const toolbar = page.locator(".controls");
+    const panel = page.locator("#archive-panel");
+    const toggle = page.getByRole("button", {name: "存档", exact: true});
+    await expect(panel).toBeHidden();
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    for (const width of [1300, 390, 320]) {
+        await page.setViewportSize({width, height: 850});
+        const outer = await toolbar.boundingBox();
+        const inner = await panel.boundingBox();
+        expect(inner.x).toBeGreaterThan(outer.x);
+        expect(inner.x + inner.width).toBeLessThan(outer.x + outer.width);
+        expect(inner.y + inner.height).toBeLessThan(outer.y + outer.height);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await toggle.click();
+    await expect(panel).toBeHidden();
 });
