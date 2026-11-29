@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 TIERS = ("tier-hang", "tier-top", "tier-upper", "tier-npc", "tier-trash")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 IMAGE_DATA = re.compile(r"data:(image/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)\Z")
-SOURCES = {"steam", "bangumi", "sgdb", "legacy", "upload"}
+SOURCES = {"steam", "bangumi", "sgdb", "vndb", "legacy", "upload"}
 
 
 def connect(dsn):

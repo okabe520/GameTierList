@@ -1,4 +1,4 @@
-"""Search the three providers independently. Provider errors stay source-specific."""
+"""Search the providers independently. Provider errors stay source-specific."""
 import concurrent.futures
 import logging
 import os
@@ -15,7 +15,7 @@ STEAM_HOSTS = {
     "shared.fastly.steamstatic.com", "cdn.akamai.steamstatic.com",
     "cdn.fastly.steamstatic.com", "shared.steamstatic.com",
 }
-IMAGE_HOSTS = STEAM_HOSTS | {"cdn.steamgriddb.com", "cdn2.steamgriddb.com", "lain.bgm.tv"}
+IMAGE_HOSTS = STEAM_HOSTS | {"cdn.steamgriddb.com", "cdn2.steamgriddb.com", "lain.bgm.tv", "t.vndb.org"}
 USER_AGENT = "okabe520/GameTierList (https://github.com/okabe520/GameTierList)"
 HEADERS = {"User-Agent": USER_AGENT, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"}
 TIMEOUT = (2, 3)
@@ -36,7 +36,8 @@ def image_target(url):
     parts = urlsplit(url)
     if (parts.scheme != "https" or parts.hostname not in IMAGE_HOSTS
             or parts.username is not None or parts.password is not None
-            or parts.port not in (None, 443)):
+            or parts.port not in (None, 443)
+            or (parts.hostname == "t.vndb.org" and not parts.path.startswith("/cv/"))):
         raise ValueError("Image URL is outside the allowed providers")
     return parts
 
@@ -115,6 +116,35 @@ def bangumi(query):
     return results
 
 
+def vndb(query):
+    data = get_json(
+        "POST", "https://api.vndb.org/kana/vn", headers=HEADERS,
+        json={
+            "filters": ["search", "=", query], "sort": "searchrank", "results": 12,
+            "fields": ("title,alttitle,titles.lang,titles.title,released,"
+                       "image.id,image.url,image.sexual,image.violence"),
+        },
+    )
+    games = []
+    for item in data.get("results", []):
+        image = item.get("image") or {}
+        url = image.get("url")
+        if not url or image.get("sexual", 2) > 1 or image.get("violence", 2) > 1:
+            continue
+        localized = {entry["lang"]: entry["title"] for entry in item.get("titles", [])}
+        name = localized.get("zh-Hans") or localized.get("zh-Hant") or item["title"]
+        alias = localized.get("ja") or item.get("alttitle") or item["title"]
+        detail = " · ".join(part for part in (item.get("released"), item["id"]) if part)
+        try:
+            games.append(result("vndb", item["id"], name, url, alias=alias if alias != name else "",
+                                detail=detail, cover_id=image.get("id", "")))
+        except ValueError:
+            continue
+        if len(games) == 6:
+            break
+    return games
+
+
 def sgdb_grids(game, headers):
     game_id = int(game["id"])
     data = get_json("GET", f"https://www.steamgriddb.com/api/v2/grids/game/{game_id}",
@@ -172,7 +202,10 @@ def search(query):
 def search_cached(query, bangumi_query, cache_window):
     deadline = monotonic() + 6.5
     configured = bool(os.getenv("SGDB_API_KEY", "").strip())
-    jobs = {"steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, bangumi_query)}
+    jobs = {
+        "steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, bangumi_query),
+        "vndb": POOL.submit(vndb, query),
+    }
     if configured:
         jobs["sgdb"] = POOL.submit(steamgriddb, query, deadline - .25)
     _, pending = concurrent.futures.wait(jobs.values(), timeout=max(0, deadline - monotonic()))

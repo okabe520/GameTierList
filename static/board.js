@@ -177,8 +177,15 @@ function cardNode(game, tier) {
     button.type = "button";
     button.title = game.name + " · " + name(tier);
     button.setAttribute("aria-label", "编辑 " + game.name);
-    button.append(renderThumb(game.cover, game.name));
-    button.addEventListener("click", () => openEdit(game.id));
+    const dragHandle = document.createElement("span");
+    dragHandle.className = "card-drag-handle";
+    dragHandle.setAttribute("aria-hidden", "true");
+    dragHandle.textContent = "⠿";
+    button.append(renderThumb(game.cover, game.name), dragHandle);
+    button.addEventListener("contextmenu", event => event.preventDefault());
+    button.addEventListener("click", event => {
+        if (event.target !== dragHandle) openEdit(game.id);
+    });
     button.addEventListener("keydown", event => {
         const found = find(game.id);
         if (!found || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -214,10 +221,12 @@ function setupSorting() {
             forceFallback: true,
             fallbackTolerance: 5,
             draggable: ".game-card",
+            filter(event) {
+                const touch = event.pointerType === "touch" || event.type === "touchstart";
+                return touch && !event.target.closest(".card-drag-handle");
+            },
+            preventOnFilter: false,
             animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140,
-            delay: 140,
-            delayOnTouchOnly: true,
-            touchStartThreshold: 5,
             emptyInsertThreshold: 14,
             onEnd(event) {
                 if (busy || unsafe) { render(); return; }

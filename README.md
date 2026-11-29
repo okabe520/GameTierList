@@ -1,6 +1,6 @@
 # GameTierList
 
-An annual game-ranking community for friends. Build a personal board in five Chinese tiers: **夯 · 顶级 · 人上人 · NPC · 拉完了**. Search Steam, Bangumi and SteamGridDB, choose cover art, arrange games and export a clean PNG.
+An annual game-ranking community for friends. Build a personal board in five Chinese tiers: **夯 · 顶级 · 人上人 · NPC · 拉完了**. Search Steam, Bangumi, SteamGridDB and VNDB, choose cover art, arrange games and export a clean PNG.
 
 ![GameTierList cloud editor with fictional games](docs/community-desktop.png)
 
@@ -44,4 +44,4 @@ For PostgreSQL integration tests, provide `GTL_TEST_DATABASE_URL` for an empty l
 
 ## Third parties
 
-[SortableJS](https://github.com/SortableJS/Sortable) handles drag-and-drop with its [MIT notice](static/vendor/Sortable-LICENSE.txt) retained. [Steam Store](https://store.steampowered.com/), [Bangumi](https://github.com/bangumi/api) and [SteamGridDB](https://www.steamgriddb.com/api/v2) supply searches or cover art. Cover art is subject to the rights of its respective owners. The SteamGridDB key stays on the server. The project source is provided under the [MIT License](LICENSE).
+[SortableJS](https://github.com/SortableJS/Sortable) handles drag-and-drop with its [MIT notice](static/vendor/Sortable-LICENSE.txt) retained. [Steam Store](https://store.steampowered.com/), [Bangumi](https://github.com/bangumi/api), [SteamGridDB](https://www.steamgriddb.com/api/v2) and [VNDB](https://api.vndb.org/kana) supply searches or cover art. Cover art is subject to the rights of its respective owners. The SteamGridDB key stays on the server. The project source is provided under the [MIT License](LICENSE).

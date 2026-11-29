@@ -81,6 +81,10 @@ async function stub(page, images) {
             steam: result(q === "all" ? [first, alternate] : [], q === "fail" ? "timeout" : undefined),
             bangumi: result(q === "all" ? [second, third] : q === "fail" ? [missing] : []),
             sgdb: result(q === "all" ? [sameName] : [], q === "all" ? undefined : "unconfigured"),
+            vndb: result(q === "vn-only" ? [{
+                source: "vndb", sourceId: "v42", coverId: "cv7",
+                name: "琥珀小说", alias: "琥珀ノベル", detail: "v42", url: fixtureUrl(7),
+            }] : []),
         };
         return route.fulfill({json: {sources: source}});
     });
@@ -466,4 +470,82 @@ test("keeps the expanded archive menu inside its controls on desktop and mobile"
     }
     await toggle.click();
     await expect(panel).toBeHidden();
+});
+
+test("adds a VNDB cover and restores the saved board", async ({page}) => {
+    await stub(page, await start(page));
+    await search(page, "vn-only");
+    const group = page.locator(".provider").filter({has: page.getByRole("heading", {name: "VNDB", exact: true})});
+    await group.getByRole("button", {name: /琥珀小说 · 琥珀ノベル · VNDB/}).click();
+    await expect(card(page, "琥珀小说")).toBeVisible();
+    await page.reload();
+    await expect(card(page, "琥珀小说").locator("img")).toBeVisible();
+});
+
+test("drags the first covered card in the second row by touch", async ({browser}) => {
+    const context = await browser.newContext({baseURL: "http://127.0.0.1:5124",
+        isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
+    try {
+        const page = await context.newPage();
+        const images = await start(page);
+        const board = emptyBoard();
+        for (let index = 0; index < 8; index++) {
+            board["tier-hang"].push(fixture("Game " + index, "", images[index]));
+        }
+        await importValue(page, JSON.stringify({version: 2, boards: {"2026": board}}));
+        const buttons = page.locator("#tier-hang .card-button");
+        await expect(buttons).toHaveCount(8);
+        await buttons.first().scrollIntoViewIfNeeded();
+        const wrapIndex = await buttons.evaluateAll(elements =>
+            elements.findIndex(element => element.offsetTop !== elements[0].offsetTop));
+        expect(wrapIndex).toBeGreaterThan(0);
+
+        const source = buttons.nth(wrapIndex);
+        const sourceLabel = await source.getAttribute("aria-label");
+        const firstLabel = await buttons.first().getAttribute("aria-label");
+        await expect(source.locator("img")).toBeVisible();
+        expect(await source.evaluate(button => {
+            const bounds = button.getBoundingClientRect();
+            const target = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+            const event = new MouseEvent("contextmenu", {bubbles: true, cancelable: true});
+            return target === button && !target.dispatchEvent(event);
+        })).toBe(true);
+
+        const cdp = await context.newCDPSession(page);
+        async function swipe(from, to) {
+            await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: [from]});
+            for (let step = 1; step <= 16; step++) {
+                await cdp.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: [{
+                    x: from.x + (to.x - from.x) * step / 16,
+                    y: from.y + (to.y - from.y) * step / 16,
+                }]});
+            }
+            await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
+        }
+
+        const scrollBefore = await page.evaluate(() => scrollY);
+        const cover = await source.boundingBox();
+        const scrollStart = {x: cover.x + cover.width / 3, y: cover.y + cover.height / 2};
+        await swipe(scrollStart, {x: scrollStart.x, y: scrollStart.y - 145});
+        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scrollBefore);
+        await expect(buttons.first()).toHaveAttribute("aria-label", firstLabel);
+        await expect(buttons.nth(wrapIndex)).toHaveAttribute("aria-label", sourceLabel);
+        await expect(page.locator("#edit-dialog")).toBeHidden();
+
+        await buttons.first().scrollIntoViewIfNeeded();
+        const handle = source.locator(".card-drag-handle");
+        await expect(handle).toBeVisible();
+        const from = await handle.boundingBox();
+        const to = await buttons.first().boundingBox();
+        await swipe({x: from.x + from.width / 2, y: from.y + from.height / 2},
+            {x: to.x + to.width / 3, y: to.y + to.height / 2});
+        await expect(buttons.first()).toHaveAttribute("aria-label", sourceLabel);
+        await expect(buttons.nth(1)).toHaveAttribute("aria-label", firstLabel);
+        await page.reload();
+        await expect(buttons.first()).toHaveAttribute("aria-label", sourceLabel);
+        await buttons.first().tap();
+        await expect(page.locator("#edit-dialog")).toBeVisible();
+    } finally {
+        await context.close();
+    }
 });

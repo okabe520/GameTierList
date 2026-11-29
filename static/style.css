@@ -81,8 +81,16 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 .row-trash .tier-label { background: var(--c-trash); }
 .game-card { width: clamp(62px, 13vw, 92px); aspect-ratio: 2 / 3; border-radius: 4px; box-shadow: 0 2px 5px #0008; }
 .card-button { width: 100%; height: 100%; display: block; position: relative; padding: 0; overflow: hidden;
-    background: #292929; border-radius: 4px; cursor: grab; }
-.card-button img { user-select: none; }
+    background: #292929; border-radius: 4px; cursor: grab; -webkit-touch-callout: none; user-select: none; }
+.card-button .cover { pointer-events: none; }
+.card-drag-handle, .touch-sort-hint { display: none; }
+@media (any-pointer: coarse) {
+    .card-drag-handle { position: absolute; top: 0; right: 0; display: grid; place-items: center;
+        width: 28px; height: 28px; background: #151515e8; color: #fff; border-radius: 0 4px 0 6px;
+        font-size: 19px; line-height: 1; touch-action: none; }
+    .touch-sort-hint { display: inline; }
+    .pointer-sort-hint { display: none; }
+}
 .sortable-ghost { opacity: .45; outline: 2px dashed #81baff; }
 .sortable-chosen .card-button { cursor: grabbing; }
 .footer-watermark { text-align: right; margin-top: 12px; color: #999; font: 11px monospace; }

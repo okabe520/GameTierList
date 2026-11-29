@@ -11,7 +11,7 @@ export const yearOk = value => /^(19|20|21)\d{2}$/.test(String(value));
 export const emptyBoard = () => Object.fromEntries(tierIds.map(tier => [tier, []]));
 export const blank = () => ({version: 2, revision: 0, legacyMigrated: false, boards: {}});
 export const MAX_FILE = 100 * 1024 * 1024;
-const sources = ["steam", "bangumi", "sgdb", "legacy", "upload"];
+const sources = ["steam", "bangumi", "sgdb", "vndb", "legacy", "upload"];
 const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const record = obj => obj !== null && typeof obj === "object" && !Array.isArray(obj);
 

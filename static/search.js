@@ -1,6 +1,6 @@
 import {renderThumb} from "./media.js";
 
-const labels = {steam: "Steam", bangumi: "Bangumi", sgdb: "SteamGridDB"};
+const labels = {steam: "Steam", bangumi: "Bangumi", sgdb: "SteamGridDB", vndb: "VNDB"};
 const notes = {
     ok: "", empty: "无匹配游戏或封面", timeout: "请求超时，可以重试",
     unconfigured: "未配置 API Key（其他来源仍可使用）",
@@ -74,7 +74,7 @@ export function setupSearch(choose) {
         const controller = latest = new AbortController();
         const timer = setTimeout(() => controller.abort("timeout"), 9500);
         host.replaceChildren();
-        message("正在检索 Steam、Bangumi 和 SteamGridDB…");
+        message("正在检索 Steam、Bangumi、SteamGridDB 和 VNDB…");
         try {
             const response = await fetch("/search?q=" + encodeURIComponent(query), {signal: controller.signal});
             if (!response.ok) throw new Error("搜索服务暂时不可用。");
