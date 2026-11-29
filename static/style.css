@@ -50,6 +50,7 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 #archive-panel button { font-size: 14px; }
 .search-form, .add-controls { justify-content: center; }
 .search-form { margin-bottom: 10px; flex-wrap: nowrap; }
+.search-form button { flex: 0 0 auto; white-space: nowrap; }
 .search-form input { flex: 0 1 430px; min-width: 30px; }
 #search-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .provider { min-width: 0; margin-top: 13px; border-top: 1px solid #383838; padding-top: 7px; }

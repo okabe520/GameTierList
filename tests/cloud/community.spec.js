@@ -56,6 +56,15 @@ async function findGames(page) {
     await expect(page.getByRole("button",{name:/Amber Arcade/})).toBeVisible();
 }
 
+async function waitForCovers(page) {
+    await page.evaluate(async () => {
+        const images = [...document.querySelectorAll(".game-card img")];
+        if (!images.length) throw new Error("No cover images were rendered.");
+        for (const image of images) image.loading = "eager";
+        await Promise.all(images.map(image => image.decode()));
+    });
+}
+
 async function boardState(page) {
     return (await (await page.request.get("/api/boards")).json()).boards;
 }
@@ -77,6 +86,7 @@ test("desktop and touch use one account and share a published board", async ({pa
         .toEqual(["Amber Arcade","Prism Drift","Moon Harbour"]);
     await page.locator("#cloud-title").fill("年度游玩纪念");
     await expect(sync(page)).toHaveText("✓ 修改已保存");
+    await waitForCovers(page);
     await page.screenshot({path:info.outputPath("desktop.png"),fullPage:true});
 
     const mobile=await browser.newPage({baseURL:url,viewport:{width:390,height:844},isMobile:true,hasTouch:true});
@@ -93,6 +103,7 @@ test("desktop and touch use one account and share a published board", async ({pa
     await mobile.goto("/");
     await expect(mobile.locator("#tier-top .game-card")).toHaveCount(1);
     expect(await mobile.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+    await waitForCovers(mobile);
     await mobile.screenshot({path:info.outputPath("mobile.png"),fullPage:true});
 
     const other=await browser.newPage({baseURL:url});
