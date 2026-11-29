@@ -1,0 +1,96 @@
+:root {
+    color-scheme: dark;
+    --bg-color: #121212;
+    --text-color: #e0e0e0;
+    --accent: #007bff;
+    --c-hang: #FFD700;
+    --c-top: #A335EE;
+    --c-upper: #FF4444;
+    --c-npc: #4488FF;
+    --c-trash: #55AA55;
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: clamp(10px, 3vw, 26px); background: var(--bg-color); color: var(--text-color); }
+main { width: min(100%, 1060px); margin: 0 auto; }
+button, input, select, summary { font: inherit; }
+button, summary { cursor: pointer; }
+button, input, select { min-height: 40px; border-radius: 6px; }
+button { border: 0; background: #005ebc; color: #fff; padding: 8px 14px; font-weight: 650; }
+button:hover { filter: brightness(1.18); }
+button:disabled { cursor: default; opacity: .5; }
+button.secondary { background: #3b3b3b; }
+button.danger { background: #921f2b; }
+input, select { border: 1px solid #555; background: #292929; color: #fff; padding: 8px 10px; }
+:focus-visible { outline: 2px solid #81baff; outline-offset: 3px; }
+.controls { width: min(100%, 940px); margin: 0 auto 24px; padding: clamp(12px, 3vw, 24px);
+    border: 1px solid #333; border-radius: 12px; background: #222; box-shadow: 0 4px 15px #0008; }
+.controls h2 { text-align: center; margin: 12px 0; font-size: 21px; }
+.toolbar, .add-controls, .search-form, .notice, .dialog-actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.toolbar { border-bottom: 1px solid #444; padding-bottom: 12px; }
+.toolbar label, .add-controls label { font-size: 14px; }
+.status, .quiet { color: #b8b8b8; font-size: 14px; }
+.status.error, .provider-note.warning { color: #ffb8b8; }
+.status { min-height: 20px; margin: 10px 0; overflow-wrap: anywhere; }
+.notice { margin-top: 10px; background: #30291b; padding: 8px 12px; border-radius: 6px; }
+.archive-menu { margin-left: auto; position: relative; }
+.archive-menu > summary { background: #3b3b3b; padding: 10px 14px; border-radius: 6px; }
+.archive-menu > div { display: grid; z-index: 12; gap: 5px; position: absolute; min-width: 174px;
+    right: 0; top: calc(100% + 6px); background: #292929; padding: 8px; border: 1px solid #555; border-radius: 8px; }
+.search-form, .add-controls { justify-content: center; }
+.search-form { margin-bottom: 10px; flex-wrap: nowrap; }
+.search-form input { flex: 0 1 430px; min-width: 30px; }
+#search-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.provider { min-width: 0; margin-top: 13px; border-top: 1px solid #383838; padding-top: 7px; }
+.provider h3 { font-size: 14px; display: inline; margin: 0 8px 0 0; }
+.provider-note { font-size: 13px; color: #b8b8b8; margin: 0; display: inline; }
+.result-grid { display: flex; gap: 9px; overflow-x: auto; padding: 5px 3px 9px; }
+.result-item { display: grid; gap: 3px; width: 111px; flex: 0 0 111px; align-content: start;
+    text-align: left; padding: 6px; background: #292929; border: 1px solid #454545; font-size: 13px; }
+.result-detail { font-size: 11px; font-weight: normal; color: #bbb; overflow-wrap: anywhere; }
+.result-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cover { display: block; position: relative; width: 100%; height: 100%; background: #292929; }
+.result-item .cover { aspect-ratio: 2 / 3; height: auto; }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.placeholder { display: grid; place-content: center; padding: 6px; text-align: center; font-size: 12px;
+    position: absolute; inset: 0; color: #d3d3d3; overflow-wrap: anywhere; overflow: hidden; }
+#tier-list-container { background: #0d0d0d; padding: clamp(8px, 3vw, 30px); border: 1px solid #333;
+    border-radius: 10px; box-shadow: 0 0 40px #0009; }
+#board-title { text-align: center; font-size: clamp(23px, 5vw, 36px); letter-spacing: .05em; margin: 4px 0 20px; color: #fff; }
+.tier-row { display: flex; margin-bottom: 6px; background: #151515; border: 1px solid #222; }
+.tier-label { width: clamp(54px, 13vw, 140px); flex-shrink: 0; align-self: stretch; margin: 0; display: grid;
+    place-content: center; font-size: clamp(14px, 3vw, 26px); font-weight: 900; text-align: center; color: #111; }
+.tier-content { min-width: 0; flex: 1; display: flex; flex-wrap: wrap; align-content: center; align-items: center;
+    gap: 8px; padding: 8px; min-height: 145px; }
+.row-hang .tier-label { background: var(--c-hang); }
+.row-top .tier-label { background: var(--c-top); color: #fff; }
+.row-upper .tier-label { background: var(--c-upper); color: #fff; }
+.row-npc .tier-label { background: var(--c-npc); color: #fff; }
+.row-trash .tier-label { background: var(--c-trash); }
+.game-card { width: clamp(62px, 13vw, 92px); aspect-ratio: 2 / 3; border-radius: 4px; box-shadow: 0 2px 5px #0008; }
+.card-button { width: 100%; height: 100%; display: block; position: relative; padding: 0; overflow: hidden;
+    background: #292929; border-radius: 4px; cursor: grab; }
+.card-button img { user-select: none; }
+.sortable-ghost { opacity: .45; outline: 2px dashed #81baff; }
+.sortable-chosen .card-button { cursor: grabbing; }
+.footer-watermark { text-align: right; margin-top: 12px; color: #999; font: 11px monospace; }
+.actions { text-align: center; margin: 22px 0; }
+.save-btn { background: #20813a; font-size: 18px; padding: 12px 32px; }
+dialog { width: min(480px, calc(100% - 24px)); padding: 18px; border: 1px solid #555; border-radius: 10px; }
+dialog::backdrop { background: #000b; }
+dialog h2 { margin-top: 0; }
+dialog input { width: 100%; margin: 5px 0 10px; }
+.dialog-actions { margin: 8px 0 12px; }
+.sr-only { width: 1px; height: 1px; padding: 0; position: absolute; clip: rect(0,0,0,0); overflow: hidden; white-space: nowrap; }
+@media (max-width: 680px) {
+    #search-results { grid-template-columns: 1fr; gap: 0; }
+}
+@media (max-width: 520px) {
+    .tier-content { min-height: 104px; gap: 6px; padding: 6px; }
+    .archive-menu { margin-left: 0; }
+    .archive-menu > div { right: auto; left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

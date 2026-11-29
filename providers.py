@@ -1,0 +1,186 @@
+"""Search the three providers independently. Provider errors stay source-specific."""
+import concurrent.futures
+import logging
+import os
+import unicodedata
+from datetime import datetime, timezone
+from time import monotonic
+from urllib.parse import quote, urlsplit
+
+import requests
+
+STEAM_HOSTS = {
+    "shared.akamai.steamstatic.com", "steamcdn-a.akamaihd.net",
+    "shared.fastly.steamstatic.com", "cdn.akamai.steamstatic.com",
+    "cdn.fastly.steamstatic.com", "shared.steamstatic.com",
+}
+IMAGE_HOSTS = STEAM_HOSTS | {"cdn.steamgriddb.com", "lain.bgm.tv"}
+USER_AGENT = "okabe520/GameTierList (https://github.com/okabe520/GameTierList)"
+HEADERS = {"User-Agent": USER_AGENT, "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"}
+TIMEOUT = (2, 3)
+# Shared bound so repeated queries cannot create unbounded worker pools.
+POOL = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+GRID_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=8)
+LOGGER = logging.getLogger(__name__)
+
+
+def image_target(url):
+    parts = urlsplit(url)
+    if (parts.scheme != "https" or parts.hostname not in IMAGE_HOSTS
+            or parts.username is not None or parts.password is not None
+            or parts.port not in (None, 443)):
+        raise ValueError("Image URL is outside the allowed providers")
+    return parts
+
+
+def text_key(text):
+    return unicodedata.normalize("NFKC", text).strip().casefold()
+
+
+def candidates(query, records, names):
+    key = text_key(query)
+    return sorted(records, key=lambda row: not any(
+        text_key(name) == key for name in names(row) if isinstance(name, str)
+    ))
+
+
+def get_json(method, url, **kwargs):
+    response = requests.request(method, url, timeout=TIMEOUT, allow_redirects=False, **kwargs)
+    response.raise_for_status()
+    return response.json()
+
+
+def result(source, identity, name, url, *, alias="", detail="", cover_id="", fallback_url=""):
+    image_target(url)
+    if fallback_url:
+        image_target(fallback_url)
+    return {
+        "source": source, "sourceId": str(identity), "name": str(name)[:200], "url": url,
+        "alias": str(alias)[:200], "detail": str(detail)[:100], "coverId": str(cover_id),
+        "fallbackUrl": fallback_url,
+    }
+
+
+def steam(query):
+    data = get_json(
+        "GET", "https://store.steampowered.com/api/storesearch/",
+        params={"term": query, "l": "schinese", "cc": os.getenv("STEAM_COUNTRY", "CN")},
+        headers=HEADERS,
+    )
+    results = []
+    for item in candidates(query, data.get("items", []), lambda row: [row.get("name")])[:6]:
+        app_id = int(item["id"])
+        root = f"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{app_id}"
+        fallback = item.get("tiny_image") or f"{root}/header.jpg"
+        try:
+            image_target(fallback)
+        except ValueError:
+            fallback = f"{root}/header.jpg"
+        results.append(result("steam", app_id, item["name"], f"{root}/library_600x900.jpg",
+                              detail=f"App {app_id}", fallback_url=fallback))
+    return results
+
+
+def bangumi(query):
+    data = get_json(
+        "POST", "https://api.bgm.tv/v0/search/subjects", params={"limit": 12},
+        json={"keyword": query, "filter": {"type": [4]}}, headers=HEADERS,
+    )
+    results = []
+    for item in candidates(query, data.get("data", []),
+                           lambda row: [row.get("name"), row.get("name_cn")]):
+        images = item.get("images") or {}
+        url = images.get("large") or images.get("common")
+        if not url:
+            continue
+        original, chinese = item.get("name") or "", item.get("name_cn") or ""
+        try:
+            results.append(result(
+                "bangumi", item["id"], chinese or original, url.replace("http://", "https://", 1),
+                alias=original if chinese and chinese != original else "",
+                detail=item.get("date") or f"条目 {item['id']}",
+            ))
+        except ValueError:
+            continue
+        if len(results) == 6:
+            break
+    return results
+
+
+def sgdb_grids(game, headers):
+    game_id = int(game["id"])
+    data = get_json("GET", f"https://www.steamgriddb.com/api/v2/grids/game/{game_id}",
+                    params={"dimensions": "600x900", "types": "static"}, headers=headers)
+    if not data.get("success"):
+        raise ValueError("SteamGridDB rejected the grid request")
+    results = []
+    timestamp = game.get("release_date")
+    detail = f"Game {game_id}"
+    if timestamp:
+        detail = f"{datetime.fromtimestamp(timestamp, timezone.utc).year} · {detail}"
+    for grid in data.get("data", []):
+        try:
+            results.append(result("sgdb", game_id, game["name"], grid["url"],
+                                  detail=detail, cover_id=grid["id"]))
+        except ValueError:
+            continue
+        if len(results) == 3:
+            break
+    return results
+
+
+def steamgriddb(query, deadline):
+    headers = {"Authorization": f"Bearer {os.environ['SGDB_API_KEY'].strip()}", "User-Agent": USER_AGENT}
+    data = get_json("GET", f"https://www.steamgriddb.com/api/v2/search/autocomplete/{quote(query, safe='')}",
+                    headers=headers)
+    if not data.get("success"):
+        raise ValueError("SteamGridDB rejected the search")
+
+    games = candidates(query, data.get("data", []), lambda row: [row.get("name")])[:3]
+    jobs = [GRID_POOL.submit(sgdb_grids, game, headers) for game in games]
+    _, pending = concurrent.futures.wait(jobs, timeout=max(0, deadline - monotonic()))
+    results = []
+    incomplete = bool(pending)
+    for job in jobs:
+        if job in pending:
+            job.cancel()
+            continue
+        try:
+            results.extend(job.result())
+        except requests.HTTPError as exc:
+            if exc.response is None or exc.response.status_code != 404:
+                incomplete = True
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            incomplete = True
+    if incomplete:
+        return {"state": "partial" if results else "unavailable", "results": results}
+    return results
+
+def search(query):
+    deadline = monotonic() + 6.5
+    configured = bool(os.getenv("SGDB_API_KEY", "").strip())
+    jobs = {"steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, query)}
+    if configured:
+        jobs["sgdb"] = POOL.submit(steamgriddb, query, deadline - .25)
+    _, pending = concurrent.futures.wait(jobs.values(), timeout=max(0, deadline - monotonic()))
+    output = {"sgdb": {"state": "unconfigured", "results": []}} if not configured else {}
+    for source, task in jobs.items():
+        try:
+            if task in pending:
+                task.cancel()
+                output[source] = {"state": "timeout", "results": []}
+            else:
+                found = task.result()
+                output[source] = found if isinstance(found, dict) else {
+                    "state": "ok" if found else "empty", "results": found,
+                }
+        except requests.Timeout:
+            output[source] = {"state": "timeout", "results": []}
+        except requests.HTTPError as exc:
+            status = exc.response.status_code if exc.response is not None else 0
+            state = "unauthorized" if source == "sgdb" and status in (401, 403) else "unavailable"
+            output[source] = {"state": state, "results": []}
+        except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
+            LOGGER.warning("%s search failed", source)
+            output[source] = {"state": "unavailable", "results": []}
+    return {"sources": output}
