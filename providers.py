@@ -53,8 +53,8 @@ def candidates(query, records, names):
     ))
 
 
-def get_json(method, url, **kwargs):
-    response = requests.request(method, url, timeout=TIMEOUT, allow_redirects=False, **kwargs)
+def get_json(method, url, *, timeout=TIMEOUT, **kwargs):
+    response = requests.request(method, url, timeout=timeout, allow_redirects=False, **kwargs)
     response.raise_for_status()
     return response.json()
 
@@ -91,12 +91,25 @@ def steam(query):
 
 
 def bangumi(query):
-    data = get_json(
-        "POST", "https://api.bgm.tv/v0/search/subjects", params={"limit": 12},
-        json={"keyword": query, "filter": {"type": [4]}}, headers=HEADERS,
-    )
+    try:
+        data = get_json(
+            "POST", "https://api.bgm.tv/v0/search/subjects", params={"limit": 12},
+            json={"keyword": query, "filter": {"type": [4]}}, headers=HEADERS,
+        )
+        records = data.get("data", [])
+    except requests.RequestException as error:
+        gateway_error = (isinstance(error, requests.HTTPError) and error.response is not None
+                         and 500 <= error.response.status_code < 600)
+        if not gateway_error and not isinstance(error, (requests.Timeout, requests.ConnectionError)):
+            raise
+        data = get_json(
+            "GET", "https://api.bgm.tv/search/subject/" + quote(query, safe=""),
+            params={"type": 4, "responseGroup": "medium", "max_results": 12},
+            headers=HEADERS, timeout=(1, 1.5),
+        )
+        records = [] if data.get("code") == 404 else data["list"]
     results = []
-    for item in candidates(query, data.get("data", []),
+    for item in candidates(query, records,
                            lambda row: [row.get("name"), row.get("name_cn")]):
         images = item.get("images") or {}
         url = images.get("large") or images.get("common")
@@ -107,7 +120,7 @@ def bangumi(query):
             results.append(result(
                 "bangumi", item["id"], chinese or original, url.replace("http://", "https://", 1),
                 alias=original if chinese and chinese != original else "",
-                detail=item.get("date") or f"条目 {item['id']}",
+                detail=item.get("date") or item.get("air_date") or f"条目 {item['id']}",
             ))
         except ValueError:
             continue
@@ -198,16 +211,23 @@ def search(query):
     western, chinese = QUERY_ALIASES.get(text_key(query), (query, query))
     return search_cached(western, chinese, int(monotonic()) // 180)
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=512)
+def source_results(source, query, cache_window):
+    if source == "sgdb":
+        return steamgriddb(query, monotonic() + 6.25)
+    return {"steam": steam, "bangumi": bangumi, "vndb": vndb}[source](query)
+
+
 def search_cached(query, bangumi_query, cache_window):
     deadline = monotonic() + 6.5
     configured = bool(os.getenv("SGDB_API_KEY", "").strip())
     jobs = {
-        "steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, bangumi_query),
-        "vndb": POOL.submit(vndb, query),
+        "steam": POOL.submit(source_results, "steam", query, cache_window),
+        "bangumi": POOL.submit(source_results, "bangumi", bangumi_query, cache_window),
+        "vndb": POOL.submit(source_results, "vndb", query, cache_window),
     }
     if configured:
-        jobs["sgdb"] = POOL.submit(steamgriddb, query, deadline - .25)
+        jobs["sgdb"] = POOL.submit(source_results, "sgdb", query, cache_window)
     _, pending = concurrent.futures.wait(jobs.values(), timeout=max(0, deadline - monotonic()))
     output = {"sgdb": {"state": "unconfigured", "results": []}} if not configured else {}
     for source, task in jobs.items():

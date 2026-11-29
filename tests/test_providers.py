@@ -17,7 +17,7 @@ def http_error(code):
 
 class ProviderTests(unittest.TestCase):
     def setUp(self):
-        providers.search_cached.cache_clear()
+        providers.source_results.cache_clear()
     def test_timeout_preserves_other_providers(self):
         match = {"source": "bangumi", "name": "Fictional"}
         with (patch.dict(os.environ, {"SGDB_API_KEY": ""}),
@@ -53,6 +53,32 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual([game["sourceId"] for game in games], ["2", "1"])
         self.assertEqual(games[0]["alias"], "月港列車")
         self.assertEqual(request.call_args.kwargs["json"]["filter"], {"type": [4]})
+
+    def test_bangumi_uses_legacy_search_after_timeout_or_gateway_error(self):
+        legacy = {"list": [{"id": 13, "name": "CLANNAD", "type": 4, "air_date": "2004-04-28",
+                            "images": {"large": "http://lain.bgm.tv/pic/cover/13.jpg"}}]}
+        for failure in (requests.Timeout(), http_error(502)):
+            with self.subTest(failure=type(failure).__name__):
+                with patch.object(providers, "get_json", side_effect=[failure, legacy]) as request:
+                    games = providers.bangumi("CLANNAD")
+                self.assertEqual(games[0]["sourceId"], "13")
+                self.assertEqual(games[0]["detail"], "2004-04-28")
+                self.assertEqual(games[0]["url"], "https://lain.bgm.tv/pic/cover/13.jpg")
+                self.assertEqual(request.call_args.args,
+                                 ("GET", "https://api.bgm.tv/search/subject/CLANNAD"))
+                self.assertEqual(request.call_args.kwargs["params"]["type"], 4)
+
+    def test_bangumi_error_retries_without_repeating_healthy_sources(self):
+        with (patch.dict(os.environ, {"SGDB_API_KEY": ""}),
+              patch.object(providers, "steam", return_value=[]) as steam,
+              patch.object(providers, "vndb", return_value=[]) as vndb,
+              patch.object(providers, "bangumi", side_effect=[requests.Timeout(), []]) as bangumi):
+            client = app.test_client()
+            self.assertEqual(client.get("/search?q=fixture").json["sources"]["bangumi"]["state"], "timeout")
+            self.assertEqual(client.get("/search?q=fixture").json["sources"]["bangumi"]["state"], "empty")
+        self.assertEqual(bangumi.call_count, 2)
+        steam.assert_called_once()
+        vndb.assert_called_once()
 
     def test_vndb_uses_localized_titles_and_validated_cover_urls(self):
         def entry(id_, url, sexual=0):
