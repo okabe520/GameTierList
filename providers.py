@@ -3,6 +3,7 @@ import concurrent.futures
 import logging
 import os
 import unicodedata
+from functools import lru_cache
 from datetime import datetime, timezone
 from time import monotonic
 from urllib.parse import quote, urlsplit
@@ -157,6 +158,10 @@ def steamgriddb(query, deadline):
     return results
 
 def search(query):
+    return search_cached(query, int(monotonic()) // 180)
+
+@lru_cache(maxsize=128)
+def search_cached(query, cache_window):
     deadline = monotonic() + 6.5
     configured = bool(os.getenv("SGDB_API_KEY", "").strip())
     jobs = {"steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, query)}

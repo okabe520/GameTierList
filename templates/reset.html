@@ -1,0 +1,4 @@
+{% extends "cloud_shell.html" %}{% block body %}
+<section class="controls"><h1>密码设置码</h1><p>请通过私下渠道交给 {{ username }}。设置码仅可使用一次，24 小时内有效。</p>
+<p><code>{{ token }}</code></p><p><a href="{{ url_for('community.activate') }}">密码设置页</a></p></section>
+{% endblock %}

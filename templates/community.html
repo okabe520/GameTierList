@@ -1,0 +1,17 @@
+{% extends "cloud_shell.html" %}
+{% block title %}朋友榜单 · GameTierList{% endblock %}
+{% block body %}
+<section class="controls"><div class="community-heading"><h1>朋友榜单</h1>
+<form method="get" class="toolbar">
+    <label>年份 <select name="year">
+        <option value="{{ year }}">{{ year }} 年</option>
+        {% for option in years if option.year != year %}<option value="{{ option.year }}">{{ option.year }} 年</option>{% endfor %}
+    </select></label><button class="secondary">查看</button>
+</form></div>
+<div class="member-list">
+{% for board in boards %}
+<a href="{{ url_for('community.public_board', owner=board.id, year=board.year) }}"><strong>{{ board.nickname }}</strong>
+    <span>{{ board.title or board.year ~ ' 游戏评价表' }} · {{ board.total }} 款</span></a>
+{% else %}<p class="quiet">这个年份暂时没有公开榜单。</p>{% endfor %}
+</div></section>
+{% endblock %}

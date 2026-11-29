@@ -1,0 +1,14 @@
+{% extends "cloud_shell.html" %}
+{% block title %}{{ year }} 游戏评价表 · GameTierList{% endblock %}
+{% block head %}<script type="module" src="{{ url_for('static', filename='shared.js') }}"></script>{% endblock %}
+{% block body %}
+<section id="tier-list-container" aria-labelledby="board-title">
+    <p id="board-owner" class="quiet board-owner">{{ nickname }}</p>
+    <h1 id="board-title">{{ board.title or year ~ ' 游戏评价表' }}{% if board.title %} · {{ year }}{% endif %}</h1>
+    {% for id, style, name in [('tier-hang','hang','夯'),('tier-top','top','顶级'),('tier-upper','upper','人上人'),('tier-npc','npc','NPC'),('tier-trash','trash','拉完了')] %}
+    <div class="tier-row row-{{ style }}"><h3 class="tier-label">{{ name }}</h3><div class="tier-content" id="{{ id }}"></div></div>
+    {% endfor %}
+</section>
+<script id="shared-data" type="application/json">{{ {"board":board,"year":year,"nickname":nickname}|tojson }}</script>
+<div class="actions"><button id="shared-png" class="save-btn">导出 PNG</button><p id="shared-status" class="quiet" role="status"></p></div>
+{% endblock %}

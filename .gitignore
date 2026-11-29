@@ -12,3 +12,13 @@ node_modules/
 playwright-report/
 test-results/
 *.log
+
+.env.*
+!.env.example
+.vercel/
+backups/
+.board-backups/
+GameTierList_*.json
+my_game_tier_list.json
+test-results-cloud/
+public/static/

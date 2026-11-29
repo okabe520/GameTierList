@@ -4,8 +4,13 @@ import {
 } from "./storage.js";
 import {renderThumb, cacheCover, uploadCover, download, boardPng, checkEmbeddedCovers} from "./media.js";
 import {setupSearch, sourceCover} from "./search.js";
+import {cloudSync, portableBoards} from "./cloud.js";
 
 const el = id => document.getElementById(id);
+const cloudConfig = el("cloud-config") ? JSON.parse(el("cloud-config").textContent) : null;
+const boardMeta = {};
+let sync;
+const activeMeta = () => boardMeta[year] ?? {title: "", published: false};
 const name = tier => tiers[tier].name;
 const initialYear = new URLSearchParams(location.search).get("year");
 let year = initialYear && yearOk(initialYear) ? initialYear : yearNow();
@@ -32,7 +37,7 @@ function status(message, error = false) {
 }
 
 function saved(message) {
-    status(message + " · 已保存到此浏览器");
+    status(cloudConfig ? message : message + " · 已保存到此浏览器");
 }
 
 async function run(action) {
@@ -91,7 +96,22 @@ function push(stack, value) {
 }
 
 async function persist(next) {
-    await writeStore(db, next, state.revision);
+    if (sync) {
+        const years = new Set([...Object.keys(state.boards), ...Object.keys(next.boards)]);
+        for (const target of years) {
+            if (state.boards[target] !== next.boards[target]) {
+                const content = next.boards[target] ?? emptyBoard();
+                const meta = next.boards[target] ? boardMeta[target] ?? {} : {published:false};
+                await sync.enqueue(target, content, meta);
+                if (!next.boards[target]) {
+                    boardMeta[target] = meta;
+                    next.boards[target] = content;
+                }
+            }
+        }
+    } else {
+        await writeStore(db, next, state.revision);
+    }
     state = next;
 }
 
@@ -127,7 +147,12 @@ function undoOrRedo(direction) {
 }
 
 function render(focus) {
-    el("board-title").textContent = year + " 游戏评价表";
+    const meta = activeMeta();
+    el("board-title").textContent = meta.title ? meta.title + " · " + year : year + " 游戏评价表";
+    if (cloudConfig) {
+        if (document.activeElement !== el("cloud-title")) el("cloud-title").value = meta.title || "";
+        el("cloud-published").checked = !!meta.published;
+    }
     document.title = el("board-title").textContent;
     const years = [...new Set([yearNow(), year, ...Object.keys(state.boards)])].sort().reverse();
     el("board-year").replaceChildren(...years.map(value =>
@@ -336,12 +361,12 @@ async function importBoards(boards, {legacy = false, browserLegacy = false} = {}
     if (years.length === 1 || !years.includes(year)) setYear(years.at(-1));
     else render();
     const result = legacy ? "已迁移旧榜单" : "已导入榜单";
-    saved(result + "（" + years.join("、") + "）" + (missing ? " · " + missing + " 张封面暂不可用" : ""));
+    saved((cloudConfig ? "已导入到编辑器" : result) + "（" + years.join("、") + "）" + (missing ? " · " + missing + " 张封面暂不可用" : ""));
 }
 
 function exportBoards(all) {
     return run(async () => {
-        const boards = structuredClone(all ? {...state.boards, [year]: board()} : {[year]: board()});
+        const boards = await portableBoards(all ? {...state.boards, [year]: board()} : {[year]: board()});
         const missing = await fillMissingCovers(boards, "正在备份封面");
         const years = Object.keys(boards).sort();
         const filename = all ? "GameTierList_" + years[0] + "-" + years.at(-1) : "GameTierList_" + year;
@@ -500,7 +525,7 @@ on("save-image", "click", () => run(async () => {
     button.disabled = true;
     status("正在读取封面并生成图片…");
     try {
-        const {blob, missing} = await boardPng(board(), year);
+        const {blob, missing} = await boardPng(board(), year, cloudConfig?.nickname, activeMeta().title);
         download(blob, "GameTierList_" + year + ".png");
         status(missing ? "已导出 PNG；" + missing + " 张失效封面以游戏名占位。" : "已导出 PNG。", !!missing);
     } finally {
@@ -529,6 +554,49 @@ on("raw-reset", "click", async () => {
 setupSearch(chooseCover);
 setupSorting();
 render();
+if (cloudConfig) {
+    try {
+        db = await openStore();
+        sync = await cloudSync(cloudConfig, (text, error, conflict) => {
+            el("sync-state").textContent = text;
+            el("sync-state").classList.toggle("error", !!error);
+            el("cloud-conflict").hidden = !conflict;
+        });
+        const records = await sync.load();
+        for (const [target, record] of Object.entries(records)) {
+            state.boards[target] = record.tiers;
+            boardMeta[target] = {title: record.title, published: record.published};
+        }
+        render();
+        status("");
+        const editMeta = async () => {
+            if (unsafe || !sync) return;
+            const target = year;
+            const meta = {title: el("cloud-title").value.trim(), published: el("cloud-published").checked};
+            boardMeta[target] = meta;
+            state.boards[target] ??= emptyBoard();
+            try {
+                await sync.enqueue(target, state.boards[target], meta);
+                if (target === year) render();
+            } catch (error) {
+                status(error.message, true);
+            }
+        };
+        on("cloud-title", "input", editMeta);
+        on("cloud-published", "change", editMeta);
+        on("keep-mine", "click", async () => {
+            if (confirm("确认用本机修改替换另一台设备的榜单？")) await sync.resolveConflicts(true);
+        });
+        on("use-cloud", "click", async () => {
+            if (confirm("确认放弃发生冲突的本机修改，重新载入云端榜单？") &&
+                await sync.resolveConflicts(false)) location.reload();
+        });
+    } catch (error) {
+        unsafe = true;
+        sortables.forEach(sortable => sortable.option("disabled", true));
+        status(error.message || "无法读取云端榜单。", true);
+    }
+} else {
 try {
     db = await openStore();
     const raw = await readStore(db);
@@ -548,8 +616,9 @@ try {
     sortables.forEach(sortable => sortable.option("disabled", true));
     status("无法读取年度存档，编辑已暂停以保护数据。" + (error?.message ? " " + error.message : ""), true);
 }
+}
 try {
-    legacyRaw = localStorage.getItem("gameTierData");
+    legacyRaw = cloudConfig ? null : localStorage.getItem("gameTierData");
     legacyBanner();
 } catch {
     el("legacy-message").textContent = "浏览器禁止读取旧版存储。如有旧 JSON，请通过存档菜单导入。";

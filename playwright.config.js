@@ -3,6 +3,7 @@ import {defineConfig} from "@playwright/test";
 const url = "http://127.0.0.1:5124";
 export default defineConfig({
     testDir: "./tests",
+    testIgnore: "**/cloud/**",
     workers: 1,
     timeout: 35000,
     use: {

@@ -21,7 +21,7 @@ function loadImage(src, timeout = 6500) {
 }
 
 export async function coverImage(cover) {
-    const sources = [...new Set([cover.data, cover.url && proxy(cover.url),
+    const sources = [...new Set([cover.data, cover.assetUrl, cover.url && proxy(cover.url),
         cover.fallback && proxy(cover.fallback)].filter(Boolean))];
     for (const src of sources) {
         try {
@@ -62,7 +62,7 @@ export function renderThumb(cover, name, className = "cover") {
     label.className = "placeholder";
     label.textContent = name;
     box.append(label);
-    const sources = [...new Set([cover.data, cover.url && proxy(cover.url),
+    const sources = [...new Set([cover.data, cover.assetUrl, cover.url && proxy(cover.url),
         cover.fallback && proxy(cover.fallback)].filter(Boolean))];
     if (!sources.length) return box;
     const image = new Image();
@@ -145,13 +145,14 @@ function fit(ctx, value, max) {
     return chars.join("") + "…";
 }
 
-export async function boardPng(board, year) {
+export async function boardPng(board, year, nickname = "", title = "") {
     await document.fonts.ready;
     const cols = 8, width = 1060, tileW = 96, tileH = 144, gap = 10, pad = 30, labelW = 144;
     const rows = tierIds.map(tier => ({
         tier, height: Math.max(1, Math.ceil(board[tier].length / cols)) * (tileH + gap) + gap,
     }));
-    const height = 134 + rows.reduce((sum, row) => sum + row.height + gap, 0);
+    const headerHeight = nickname ? 126 : 103;
+    const height = headerHeight + 31 + rows.reduce((sum, row) => sum + row.height + gap, 0);
     // Browser canvas dimensions and pixel budgets vary, especially on phones.
     const scale = Math.min(2, 16384 / height, Math.sqrt(16000000 / (width * height)));
     const canvas = document.createElement("canvas");
@@ -166,9 +167,15 @@ export async function boardPng(board, year) {
     ctx.font = "800 38px" + font;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(year + " 游戏评价表", width / 2, 59);
+    const heading = title ? title + " · " + year : year + " 游戏评价表";
+    ctx.fillText(fit(ctx, heading, width - pad * 2), width / 2, 59);
+    if (nickname) {
+        ctx.fillStyle = "#b8b8b8";
+        ctx.font = "600 18px" + font;
+        ctx.fillText(fit(ctx, nickname, width - pad * 2), width / 2, 94);
+    }
 
-    let y = 103;
+    let y = headerHeight;
     let missing = 0;
     for (const row of rows) {
         const tier = tiers[row.tier];

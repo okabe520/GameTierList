@@ -2,12 +2,14 @@ import os
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, url_for
 
+from community import csrf, member, throttle, use_community
 from providers import HEADERS, STEAM_HOSTS, image_target, search
 
 load_dotenv()
 app = Flask(__name__)
+use_community(app)
 
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"}
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -15,11 +17,20 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 @app.get("/")
 def index():
-    return render_template("index.html")
+    if app.config["COMMUNITY_ENABLED"]:
+        if not g.member:
+            return redirect(url_for("community.login"))
+        return render_template("index.html", cloud={"id":str(g.member["id"]), "nickname": g.member["nickname"],
+                              "public":g.member["is_public"], "csrf":csrf()}, csrf_token=csrf())
+    return render_template("index.html", cloud=None)
 
 
 @app.get("/search")
 def search_game():
+    if app.config["COMMUNITY_ENABLED"]:
+        account = member()
+        if not throttle("search:" + str(account["id"]), 20):
+            return jsonify(error="搜索次数过多，请稍候。"), 429
     query = request.args.get("q", "").strip()
     if not query or len(query) > 100:
         return jsonify(error="请输入 1–100 个字符的游戏名称。"), 400
@@ -46,6 +57,8 @@ def fetch_image(url):
 
 @app.get("/proxy_image")
 def proxy_image():
+    if app.config["COMMUNITY_ENABLED"]:
+        member()
     url = request.args.get("url", "")
     if not url or len(url) > 2048:
         return "Invalid image URL", 400

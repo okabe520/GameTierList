@@ -1,0 +1,12 @@
+tests/
+test-results/
+docs/
+backups/
+.board-backups/
+GameTierList_*.json
+my_game_tier_list.json
+.env
+.env.*
+node_modules/
+.git/
+test-results-cloud/

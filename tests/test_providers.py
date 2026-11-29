@@ -16,6 +16,8 @@ def http_error(code):
 
 
 class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        providers.search_cached.cache_clear()
     def test_timeout_preserves_other_providers(self):
         match = {"source": "bangumi", "name": "Fictional"}
         with (patch.dict(os.environ, {"SGDB_API_KEY": ""}),

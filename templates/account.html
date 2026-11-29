@@ -1,0 +1,24 @@
+{% extends "cloud_shell.html" %}
+{% block title %}账户设置 · GameTierList{% endblock %}
+{% block head %}<script defer src="{{ url_for('static', filename='account.js') }}"></script>{% endblock %}
+{% block body %}
+<section class="controls account-pane"><h1>账户设置</h1>
+{% if message %}<p class="status" role="status">{{ message }}</p>{% endif %}
+<p class="quiet">登录用户名 {{ user.username }}</p>
+<form id="profile-settings" method="post" class="account-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>展示昵称<input name="nickname" value="{{ user.nickname }}" maxlength="60" required></label>
+    <label class="checkbox-label"><input name="public" type="checkbox" {% if user.is_public %}checked{% endif %}>允许其他成员查看我已发布的榜单</label>
+    <p class="quiet">{{ notice }}</p>
+    <noscript><button>更新账户设置</button></noscript>
+</form>
+</section>
+<section class="controls account-pane"><h2>修改密码</h2>
+<form method="post" class="account-form">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="password">
+    <label>当前密码<input name="current" type="password" autocomplete="current-password" required></label>
+    <label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    <label>确认新密码<input name="confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+    <button>更新密码</button>
+</form></section>
+{% endblock %}
