@@ -116,6 +116,20 @@ test("offline edits survive a network outage and an external edit cannot overwri
     await findGames(page);
     await page.getByRole("button",{name:/Amber Arcade/}).click();
     await expect(sync(page)).toHaveText("✓ 修改已保存");
+    const route = "**/api/boards/*";
+    await page.route(route, async intercept => {
+        if (intercept.request().method() === "PUT") {
+            await intercept.fulfill({status:503,json:{error:"Simulated database failure"}});
+        } else await intercept.continue();
+    });
+    await page.getByRole("button",{name:"编辑 Amber Arcade",exact:true}).press("ArrowRight");
+    // A no-op move remains saved; an actual edit must never report success until acknowledged.
+    await page.getByRole("button",{name:"编辑 Amber Arcade",exact:true}).press("ArrowDown");
+    await expect(sync(page)).toContainText("暂时失败");
+    await page.unroute(route);
+    await expect(sync(page)).toHaveText("✓ 修改已保存",{timeout:22000});
+    await page.getByRole("button",{name:"编辑 Amber Arcade",exact:true}).press("ArrowUp");
+    await expect(sync(page)).toHaveText("✓ 修改已保存");
     const device=await browser.newPage({baseURL:url});
     await login(device,slug);
     await expect(rankings(device)).toHaveCount(1);

@@ -61,6 +61,14 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual([item["sourceId"] for item in results], ["2", "1"])
         self.assertTrue(all(item["coverId"] == "20" for item in results))
 
+    def test_common_aliases_are_expanded_by_source(self):
+        with (patch.dict(os.environ, {"SGDB_API_KEY": ""}),
+              patch.object(providers, "steam", return_value=[]) as steam,
+              patch.object(providers, "bangumi", return_value=[]) as bangumi):
+            app.test_client().get("/search?q=P5R")
+        steam.assert_called_once_with("Persona 5 Royal")
+        bangumi.assert_called_once_with("女神异闻录5 皇家版")
+
     def test_input_validation(self):
         client = app.test_client()
         self.assertEqual(client.get("/search").status_code, 400)

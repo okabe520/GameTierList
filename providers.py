@@ -23,6 +23,13 @@ TIMEOUT = (2, 3)
 POOL = concurrent.futures.ThreadPoolExecutor(max_workers=12)
 GRID_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=8)
 LOGGER = logging.getLogger(__name__)
+QUERY_ALIASES = {
+    "bg3": ("Baldur's Gate 3", "博德之门3"),
+    "er": ("Elden Ring", "艾尔登法环"),
+    "ff7r": ("Final Fantasy VII Remake", "最终幻想7 重制版"),
+    "gta5": ("Grand Theft Auto V", "侠盗猎车手5"),
+    "p5r": ("Persona 5 Royal", "女神异闻录5 皇家版"),
+}
 
 
 def image_target(url):
@@ -158,13 +165,14 @@ def steamgriddb(query, deadline):
     return results
 
 def search(query):
-    return search_cached(query, int(monotonic()) // 180)
+    western, chinese = QUERY_ALIASES.get(text_key(query), (query, query))
+    return search_cached(western, chinese, int(monotonic()) // 180)
 
 @lru_cache(maxsize=128)
-def search_cached(query, cache_window):
+def search_cached(query, bangumi_query, cache_window):
     deadline = monotonic() + 6.5
     configured = bool(os.getenv("SGDB_API_KEY", "").strip())
-    jobs = {"steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, query)}
+    jobs = {"steam": POOL.submit(steam, query), "bangumi": POOL.submit(bangumi, bangumi_query)}
     if configured:
         jobs["sgdb"] = POOL.submit(steamgriddb, query, deadline - .25)
     _, pending = concurrent.futures.wait(jobs.values(), timeout=max(0, deadline - monotonic()))

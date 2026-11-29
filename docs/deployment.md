@@ -23,3 +23,5 @@ The account has no password yet. Open `/activate` on the deployment and enter th
 - **Recovery test.** Point `GTL_RESTORE_DATABASE_URL` at a separate, empty test database. Run `python manage.py restore <encrypted-file>`. Verify logins, user–board ownership, visibility, counts, order and images before relying on a restored system. The recovery command rejects the configured source database and nonempty targets.
 
 The original application remains usable in single-browser mode when no database is configured locally. The hosted application's content, including account privacy and the latest successful edits, lives in PostgreSQL.
+
+For community search, use only the official SteamGridDB API with a server-side key, bounded caching and per-account rate limiting. The public terms limit use to personal, noncommercial access and restrict redistribution. A numeric free quota and a blanket right to redistribute art are not stated by the public materials. See the [SteamGridDB terms](https://www.steamgriddb.com/terms).
