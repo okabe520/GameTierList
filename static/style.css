@@ -83,12 +83,13 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 .card-button { width: 100%; height: 100%; display: block; position: relative; padding: 0; overflow: hidden;
     background: #292929; border-radius: 4px; cursor: grab; -webkit-touch-callout: none; user-select: none; }
 .card-button .cover { pointer-events: none; }
-.card-drag-handle, .touch-sort-hint { display: none; }
+.card-drag-handle, .touch-sort-tools { display: none; }
 @media (any-pointer: coarse) {
-    .card-drag-handle { position: absolute; top: 0; right: 0; display: grid; place-items: center;
+    .touch-sort-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+    #touch-sort-toggle[aria-pressed="true"] { background: #ffd878; color: #211500; }
+    .touch-sort-enabled .card-drag-handle { position: absolute; top: 0; right: 0; display: grid; place-items: center;
         width: 28px; height: 28px; background: #151515e8; color: #fff; border-radius: 0 4px 0 6px;
         font-size: 19px; line-height: 1; touch-action: none; }
-    .touch-sort-hint { display: inline; }
     .pointer-sort-hint { display: none; }
 }
 .sortable-ghost { opacity: .45; outline: 2px dashed #81baff; }
@@ -117,6 +118,8 @@ dialog input { width: 100%; margin: 5px 0 10px; }
 .brand { font-weight: 800; color: #ffd878; letter-spacing: .02em; }
 a { color: #a6cfff; }
 .community-nav a { padding: 7px 4px; }
+.community-nav a[aria-current] { color: #ffd878; background: #47361b; border-radius: 6px;
+    text-decoration: none; font-weight: 700; }
 .auth-shell { width: min(100%, 430px); padding: clamp(16px, 5vw, 32px); margin: 6vh auto;
     border: 1px solid #3a3a3a; border-radius: 14px; background: #1e1e1e; }
 .account-form { display: grid; gap: 14px; max-width: 440px; }

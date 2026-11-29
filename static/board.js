@@ -17,6 +17,7 @@ let year = initialYear && yearOk(initialYear) ? initialYear : yearNow();
 let state = blank();
 let db;
 let busy = false;
+let touchSortEnabled = false;
 let unsafe = false;
 let corrupt;
 let editId = null;
@@ -223,7 +224,7 @@ function setupSorting() {
             draggable: ".game-card",
             filter(event) {
                 const touch = event.pointerType === "touch" || event.type === "touchstart";
-                return touch && !event.target.closest(".card-drag-handle");
+                return touch && (!touchSortEnabled || !event.target.closest(".card-drag-handle"));
             },
             preventOnFilter: false,
             animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 140,
@@ -558,6 +559,13 @@ on("raw-reset", "click", async () => {
     } finally {
         busy = false;
     }
+});
+
+on("touch-sort-toggle", "click", () => {
+    touchSortEnabled = !touchSortEnabled;
+    el("touch-sort-toggle").setAttribute("aria-pressed", String(touchSortEnabled));
+    el("touch-sort-hint").hidden = !touchSortEnabled;
+    el("tier-list-container").classList.toggle("touch-sort-enabled", touchSortEnabled);
 });
 
 setupSearch(chooseCover);

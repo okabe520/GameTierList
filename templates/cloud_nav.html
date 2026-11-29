@@ -1,9 +1,9 @@
 <nav class="community-nav" aria-label="社区导航">
     <a class="brand" href="{{ url_for('index') }}">GameTierList</a>
-    <a href="{{ url_for('index') }}">我的榜单</a>
-    <a href="{{ url_for('community.directory') }}">朋友榜单</a>
-    <a href="{{ url_for('community.account') }}">账户</a>
-    {% if g.member.is_admin %}<a href="{{ url_for('community.admin') }}">管理员</a>{% endif %}
+    <a href="{{ url_for('index') }}"{% if request.endpoint == 'index' %} aria-current="page"{% endif %}>我的榜单</a>
+    <a href="{{ url_for('community.directory') }}"{% if request.endpoint == 'community.directory' %} aria-current="page"{% elif request.endpoint == 'community.public_board' %} aria-current="location"{% endif %}>朋友榜单</a>
+    <a href="{{ url_for('community.account') }}"{% if request.endpoint == 'community.account' %} aria-current="page"{% endif %}>账户</a>
+    {% if g.member.is_admin %}<a href="{{ url_for('community.admin') }}"{% if request.endpoint == 'community.admin' %} aria-current="page"{% elif request.endpoint == 'community.admin_user' %} aria-current="location"{% endif %}>管理员</a>{% endif %}
     <form method="post" action="{{ url_for('community.logout') }}">
         <input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="secondary">退出</button>
     </form>

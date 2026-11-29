@@ -472,6 +472,49 @@ test("keeps the expanded archive menu inside its controls on desktop and mobile"
     await expect(panel).toBeHidden();
 });
 
+test("searches only on submit and discards stale results when the field is emptied", async ({page}) => {
+    await page.clock.install({time: new Date(2026, 11, 15, 12)});
+    const images = await start(page);
+    await stub(page, images);
+    const input = page.getByRole("searchbox");
+    const results = page.locator("#search-results");
+    const matches = results.locator(".result-item");
+    const requested = [];
+    page.on("request", request => {
+        if (new URL(request.url()).pathname === "/search") requested.push(request.url());
+    });
+    await input.fill("all");
+    await page.clock.runFor(750);
+    expect(requested).toHaveLength(0);
+    await expect(results).toBeEmpty();
+    await page.getByRole("button", {name: "搜索", exact: true}).click();
+    await expect(matches.first()).toBeVisible();
+    await input.fill("");
+    await expect(results).toBeEmpty();
+    await expect(page.locator("#search-note")).toBeHidden();
+
+    let release;
+    const slow = new Promise(resolve => { release = resolve; });
+    await page.route("**/search?q=slow", async route => {
+        await slow;
+        await route.fulfill({json: {sources: {steam: {state: "ok", results: [first]}}}}).catch(() => {});
+    });
+    try {
+        const pending = page.waitForRequest("**/search?q=slow");
+        await input.fill("slow");
+        await input.press("Enter");
+        await pending;
+        await input.fill("");
+        release();
+        await input.fill("vn-only");
+        await input.press("Enter");
+        await expect(matches).toHaveCount(1);
+        await expect(matches.first()).toContainText("琥珀小说");
+    } finally {
+        release();
+    }
+});
+
 test("adds a VNDB cover and restores the saved board", async ({page}) => {
     await stub(page, await start(page));
     await search(page, "vn-only");
@@ -484,7 +527,7 @@ test("adds a VNDB cover and restores the saved board", async ({page}) => {
 
 test("drags the first covered card in the second row by touch", async ({browser}) => {
     const context = await browser.newContext({baseURL: "http://127.0.0.1:5124",
-        isMobile: true, hasTouch: true, viewport: {width: 390, height: 844}});
+        isMobile: true, hasTouch: true, viewport: {width: 320, height: 760}});
     try {
         const page = await context.newPage();
         const images = await start(page);
@@ -523,15 +566,20 @@ test("drags the first covered card in the second row by touch", async ({browser}
             await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []});
         }
 
+        const toggle = page.getByRole("button", {name: "调整顺序"});
+        await expect(toggle).toHaveAttribute("aria-pressed", "false");
+        await expect(source.locator(".card-drag-handle")).toBeHidden();
         const scrollBefore = await page.evaluate(() => scrollY);
         const cover = await source.boundingBox();
-        const scrollStart = {x: cover.x + cover.width / 3, y: cover.y + cover.height / 2};
+        const scrollStart = {x: cover.x + cover.width - 14, y: cover.y + 14};
         await swipe(scrollStart, {x: scrollStart.x, y: scrollStart.y - 145});
         await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scrollBefore);
         await expect(buttons.first()).toHaveAttribute("aria-label", firstLabel);
         await expect(buttons.nth(wrapIndex)).toHaveAttribute("aria-label", sourceLabel);
         await expect(page.locator("#edit-dialog")).toBeHidden();
 
+        await toggle.tap();
+        await expect(toggle).toHaveAttribute("aria-pressed", "true");
         await buttons.first().scrollIntoViewIfNeeded();
         const handle = source.locator(".card-drag-handle");
         await expect(handle).toBeVisible();
@@ -541,6 +589,8 @@ test("drags the first covered card in the second row by touch", async ({browser}
             {x: to.x + to.width / 3, y: to.y + to.height / 2});
         await expect(buttons.first()).toHaveAttribute("aria-label", sourceLabel);
         await expect(buttons.nth(1)).toHaveAttribute("aria-label", firstLabel);
+        await toggle.tap();
+        await expect(buttons.first().locator(".card-drag-handle")).toBeHidden();
         await page.reload();
         await expect(buttons.first()).toHaveAttribute("aria-label", sourceLabel);
         await buttons.first().tap();

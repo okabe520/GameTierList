@@ -66,11 +66,14 @@ export function setupSearch(choose) {
         message(total ? "" : "没有可用封面。可换关键词、重试或上传本地封面。");
     }
 
-    form.addEventListener("submit", async event => {
-        event.preventDefault();
-        const query = input.value.trim();
-        if (!query) return;
+    function clearResults() {
         latest?.abort();
+        latest = null;
+        host.replaceChildren();
+        message("");
+    }
+
+    async function search(query) {
         const controller = latest = new AbortController();
         const timer = setTimeout(() => controller.abort("timeout"), 9500);
         host.replaceChildren();
@@ -84,6 +87,17 @@ export function setupSearch(choose) {
             if (controller === latest) message("搜索未完成。请检查本地服务或网络，然后重试。");
         } finally {
             clearTimeout(timer);
+            if (controller === latest) latest = null;
         }
+    }
+
+    input.addEventListener("input", event => {
+        if (!event.isComposing && !input.value.trim()) clearResults();
+    });
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        clearResults();
+        const query = input.value.trim();
+        if (query) void search(query);
     });
 }
