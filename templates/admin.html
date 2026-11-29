@@ -2,7 +2,7 @@
 {% block title %}管理员 · GameTierList{% endblock %}
 {% block head %}<script type="module" src="{{ url_for('static', filename='admin.js') }}"></script>{% endblock %}
 {% block body %}
-<section class="controls"><h1>社区管理</h1>
+<section class="controls admin-settings"><h1>社区管理</h1>
 <form method="post" action="{{ url_for('community.admin_settings') }}" class="toolbar">
     <input type="hidden" name="csrf" value="{{ csrf_token }}">
     <label class="checkbox-label"><input name="registration" type="checkbox" {% if registration_open %}checked{% endif %}>开放自由注册</label>
