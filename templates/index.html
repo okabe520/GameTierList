@@ -55,6 +55,9 @@
                 <input type="search" id="game-input" aria-label="游戏名称" placeholder="输入游戏名（中文、英文或日文）" maxlength="100" required>
                 <button type="submit">搜索</button>
             </form>
+            <div id="replace-mode" class="replace-mode" hidden>
+                <span id="replace-title"></span><button type="button" id="cancel-replace">取消换封面</button>
+            </div>
             <div class="add-controls">
                 <label for="target-tier">加入等级</label>
                 <select id="target-tier">
@@ -65,9 +68,6 @@
                     <option value="tier-trash">🗑️ 拉完了 (T4)</option>
                 </select>
                 <button id="add-local" class="secondary">上传封面</button>
-            </div>
-            <div id="replace-mode" class="notice" hidden>
-                <span id="replace-title"></span><button id="cancel-replace" class="secondary">取消换封面</button>
             </div>
             <p id="search-note" class="quiet" role="status" hidden></p>
             <div id="search-results" aria-label="搜索结果"></div>

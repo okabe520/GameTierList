@@ -100,4 +100,9 @@ export function setupSearch(choose) {
         const query = input.value.trim();
         if (query) void search(query);
     });
+
+    return function resetSearch() {
+        input.value = "";
+        clearResults();
+    };
 }

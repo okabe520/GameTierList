@@ -492,7 +492,12 @@ on("replace", "click", () => {
     el("game-input").focus();
     el("search-form").requestSubmit();
 });
-on("cancel-replace", "click", () => !busy && setReplacement(null));
+on("cancel-replace", "click", () => {
+    if (busy) return;
+    setReplacement(null);
+    resetSearch();
+    el("search-form").querySelector('button[type="submit"]').focus({preventScroll: true});
+});
 on("cache-retry", "click", () => run(async () => {
     const id = editId;
     const next = structuredClone(board());
@@ -568,7 +573,7 @@ on("touch-sort-toggle", "click", () => {
     el("tier-list-container").classList.toggle("touch-sort-enabled", touchSortEnabled);
 });
 
-setupSearch(chooseCover);
+const resetSearch = setupSearch(chooseCover);
 setupSorting();
 render();
 if (cloudConfig) {

@@ -248,6 +248,62 @@ test("handles verified source IDs, ambiguous names, replacement, delete and undo
     await expect(cards(page)).toHaveCount(0);
 });
 
+test("cancelling cover replacement restores an empty search without changing the board", async ({page}) => {
+    const images = await start(page);
+    await stub(page, images);
+    await search(page);
+    await result(page, "Amber Circuit · Steam").first().click();
+    const game = card(page, "Amber Circuit");
+    await expect(game).toBeVisible();
+    const originalCover = await game.locator("img").getAttribute("src");
+    const input = page.getByRole("searchbox");
+    const matches = page.locator("#search-results");
+    const cancel = page.getByRole("button", {name: "取消换封面"});
+    async function enterReplacement() {
+        await game.click();
+        await page.getByRole("button", {name: "搜索并更换封面"}).click();
+        await expect(input).toHaveValue("Amber Circuit");
+        await expect(cancel).toBeVisible();
+    }
+    async function checkReset() {
+        await expect(input).toHaveValue("");
+        await expect(matches).toBeEmpty();
+        await expect(page.locator("#search-note")).toBeHidden();
+        await expect(cancel).toBeHidden();
+        await expect(game.locator("img")).toHaveAttribute("src", originalCover);
+    }
+
+    await page.route("**/search?q=Amber%20Circuit", route => route.fulfill({json: {
+        sources: {steam: {state: "ok", results: [alternate]}},
+    }}));
+    await enterReplacement();
+    await expect(matches.locator(".result-item")).toHaveCount(1);
+    await cancel.click();
+    await checkReset();
+
+    let release;
+    const slow = new Promise(resolve => { release = resolve; });
+    await page.route("**/search?q=Amber%20Circuit", async route => {
+        await slow;
+        await route.fulfill({json: {sources: {steam: {state: "ok", results: [alternate]}}}}).catch(() => {});
+    });
+    try {
+        const requested = page.waitForRequest("**/search?q=Amber%20Circuit");
+        await enterReplacement();
+        await requested;
+        await cancel.click();
+        await checkReset();
+        release();
+        await search(page);
+        await expect(result(page, "月港列车")).toBeVisible();
+        await result(page, "月港列车").click();
+        await expect(cards(page)).toHaveCount(2);
+        await expect(game.locator("img")).toHaveAttribute("src", originalCover);
+    } finally {
+        release();
+    }
+});
+
 test("supports keyboard, pointer drag, and touch-friendly move controls on a narrow viewport", async ({page}) => {
     const images = await start(page);
     await stub(page, images);
