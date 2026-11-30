@@ -1,12 +1,24 @@
 import {renderThumb} from "./media.js";
 
-const labels = {steam: "Steam", bangumi: "Bangumi", sgdb: "SteamGridDB", vndb: "VNDB"};
-const notes = {
-    ok: "", empty: "无匹配游戏或封面", timeout: "请求超时，可以重试",
-    unconfigured: "未配置 API Key（其他来源仍可使用）",
-    unauthorized: "API Key 无效或无权限", unavailable: "来源暂时不可用",
-    partial: "部分封面暂时无法获取",
-};
+const incompleteStates = new Set(["timeout", "unavailable", "partial", "unauthorized"]);
+const titleKey = value => (value ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+function rankMatches(sources, query) {
+    const key = titleKey(query);
+    const matches = Object.values(sources).flatMap(group => group.results.map((candidate, position) => {
+        const titles = [candidate.name, candidate.alias].map(titleKey);
+        const score = !key ? 0 : titles.includes(key) ? 3
+            : titles.some(title => title.startsWith(key)) ? 2
+            : titles.some(title => title.includes(key)) ? 1 : 0;
+        return {candidate, position, score};
+    }));
+    matches.sort((a, b) => b.score - a.score || a.position - b.position);
+    const unique = new Map();
+    for (const {candidate} of matches) {
+        if (!unique.has(candidate.url)) unique.set(candidate.url, candidate);
+    }
+    return [...unique.values()];
+}
 
 export function sourceCover(candidate) {
     return {source: candidate.source, id: candidate.coverId || "", url: candidate.url,
@@ -25,45 +37,36 @@ export function setupSearch(choose) {
         note.hidden = !text;
     }
 
-    function render(sources) {
-        let total = 0;
-        for (const [source, label] of Object.entries(labels)) {
-            const data = sources[source] ?? {state: "unavailable", results: []};
-            const group = document.createElement("section");
-            group.className = "provider";
-            const heading = document.createElement("h3");
-            heading.textContent = label;
-            group.append(heading);
-            if (notes[data.state]) {
-                const info = document.createElement("p");
-                info.className = "provider-note";
-                if (!["empty", "unconfigured"].includes(data.state)) info.classList.add("warning");
-                info.textContent = notes[data.state];
-                group.append(info);
+    function render(sources, query) {
+        const matches = rankMatches(sources, query);
+        for (const candidate of matches) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "result-item";
+            const date = candidate.detail?.match(/^\d{4}(?:-\d{2}-\d{2})?(?=\s*(?:·|$))/)?.[0];
+            const detail = [candidate.alias, date].filter(Boolean).join(" · ");
+            button.title = [candidate.name, detail].filter(Boolean).join(" · ");
+            button.setAttribute("aria-label", button.title);
+            const title = document.createElement("span");
+            title.className = "result-name";
+            title.textContent = candidate.name;
+            button.append(renderThumb(sourceCover(candidate), candidate.name), title);
+            if (detail) {
+                const subtitle = document.createElement("span");
+                subtitle.className = "result-detail";
+                subtitle.textContent = detail;
+                button.append(subtitle);
             }
-            const grid = document.createElement("div");
-            grid.className = "result-grid";
-            for (const candidate of data.results) {
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "result-item";
-                button.title = [candidate.name, candidate.alias, label, candidate.detail].filter(Boolean).join(" · ");
-                button.setAttribute("aria-label", button.title);
-                const title = document.createElement("span");
-                title.className = "result-name";
-                title.textContent = candidate.name;
-                const detail = document.createElement("span");
-                detail.className = "result-detail";
-                detail.textContent = [candidate.alias, candidate.detail].filter(Boolean).join(" · ");
-                button.append(renderThumb(sourceCover(candidate), candidate.name), title, detail);
-                button.addEventListener("click", () => choose(candidate));
-                grid.append(button);
-                total += 1;
-            }
-            if (grid.childElementCount) group.append(grid);
-            host.append(group);
+            button.addEventListener("click", () => choose(candidate));
+            host.append(button);
         }
-        message(total ? "" : "没有可用封面。可换关键词、重试或上传本地封面。");
+        const incomplete = Object.values(sources).some(group => incompleteStates.has(group.state));
+        if (matches.length) {
+            message(incomplete ? "部分封面暂时无法获取，可以重试。" : "");
+        } else {
+            message(incomplete ? "搜索暂未返回可用封面。可重试或上传本地封面。"
+                : "没有可用封面。可换关键词、重试或上传本地封面。");
+        }
     }
 
     function clearResults() {
@@ -77,12 +80,12 @@ export function setupSearch(choose) {
         const controller = latest = new AbortController();
         const timer = setTimeout(() => controller.abort("timeout"), 9500);
         host.replaceChildren();
-        message("正在检索 Steam、Bangumi、SteamGridDB 和 VNDB…");
+        message("正在搜索封面…");
         try {
             const response = await fetch("/search?q=" + encodeURIComponent(query), {signal: controller.signal});
             if (!response.ok) throw new Error("搜索服务暂时不可用。");
             const data = await response.json();
-            if (controller === latest) render(data.sources);
+            if (controller === latest) render(data.sources, query);
         } catch {
             if (controller === latest) message("搜索未完成。请检查本地服务或网络，然后重试。");
         } finally {

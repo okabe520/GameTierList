@@ -33,7 +33,7 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 .toolbar { border-bottom: 1px solid #444; padding-bottom: 12px; }
 .toolbar label, .add-controls label { font-size: 14px; }
 .status, .quiet { color: #b8b8b8; font-size: 14px; }
-.status.error, .provider-note.warning { color: #ffb8b8; }
+.status.error { color: #ffb8b8; }
 .status { min-height: 20px; margin: 10px 0; overflow-wrap: anywhere; }
 .notice { margin-top: 10px; background: #30291b; padding: 8px 12px; border-radius: 6px; }
 #archive-toggle { margin-left: auto; }
@@ -55,12 +55,9 @@ input, select { border: 1px solid #555; background: #292929; color: #fff; paddin
 .replace-mode { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; column-gap: 8px;
     margin: -6px 0 6px; color: #b8b8b8; font-size: 13px; overflow-wrap: anywhere; }
 .replace-mode button { padding: 4px 6px; background: transparent; font-weight: 600; color: #a6cfff; text-decoration: underline; }
-#search-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.provider { min-width: 0; margin-top: 13px; border-top: 1px solid #383838; padding-top: 7px; }
-.provider h3 { font-size: 14px; display: inline; margin: 0 8px 0 0; }
-.provider-note { font-size: 13px; color: #b8b8b8; margin: 0; display: inline; }
-.result-grid { display: flex; gap: 9px; overflow-x: auto; padding: 5px 3px 9px; }
-.result-item { display: grid; gap: 3px; width: 111px; flex: 0 0 111px; align-content: start;
+#search-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+#search-results:not(:empty) { margin-top: 12px; }
+.result-item { display: grid; gap: 3px; width: 100%; min-width: 0; align-content: start;
     text-align: left; padding: 6px; background: #292929; border: 1px solid #454545; font-size: 13px; }
 .result-detail { font-size: 11px; font-weight: normal; color: #bbb; overflow-wrap: anywhere; }
 .result-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -106,9 +103,6 @@ dialog h2 { margin-top: 0; }
 dialog input { width: 100%; margin: 5px 0 10px; }
 .dialog-actions { margin: 8px 0 12px; }
 .sr-only { width: 1px; height: 1px; padding: 0; position: absolute; clip: rect(0,0,0,0); overflow: hidden; white-space: nowrap; }
-@media (max-width: 680px) {
-    #search-results { grid-template-columns: 1fr; gap: 0; }
-}
 @media (max-width: 520px) {
     #archive-panel button { flex: 1 1 135px; }
     .tier-content { min-height: 104px; gap: 6px; padding: 6px; }

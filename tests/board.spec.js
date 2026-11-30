@@ -93,12 +93,14 @@ async function stub(page, images) {
 async function search(page, query = "all") {
     await page.getByRole("searchbox").fill(query);
     await page.getByRole("button", {name: "搜索", exact: true}).click();
-    await expect(page.locator("#search-note")).not.toContainText("正在检索");
+    await expect(page.locator("#search-note")).not.toContainText("正在搜索封面");
 }
 
 const cards = page => page.locator(".game-card");
 const card = (page, name) => page.getByRole("button", {name: "编辑 " + name, exact: true});
 const result = (page, name) => page.getByRole("button", {name, exact: false});
+const coverResult = (page, candidate) => page.locator("#search-results .result-item")
+    .filter({has: page.locator('img[src*="' + encodeURIComponent(candidate.url) + '"]')});
 const choose = (page, value) => {
     page.once("dialog", modal => modal.accept(value));
 };
@@ -132,7 +134,7 @@ test("opens the natural year and isolates historical, refreshed and rollover boa
     await stub(page, images);
     await setYear(page, 2024);
     await search(page);
-    await result(page, "Amber Circuit · Steam").first().click();
+    await coverResult(page, first).click();
     await expect(card(page, "Amber Circuit")).toBeVisible();
     await page.locator("#board-year").selectOption("2026");
     await expect(cards(page)).toHaveCount(0);
@@ -192,7 +194,7 @@ test("imports legacy JSON, refuses invalid JSON and recovers all years with embe
     await expect(cards(page)).toHaveCount(1);
     await setYear(page, 2026);
     await search(page);
-    await result(page, "Amber Circuit · Steam").first().click();
+    await coverResult(page, first).click();
     await expect(card(page, "Amber Circuit")).toBeVisible();
     const backup = await downloadAfter(page, () => backupAction(page, "备份全部年份 JSON"));
     expect(backup.suggestedFilename()).toBe("GameTierList_2021-2026.json");
@@ -216,17 +218,17 @@ test("handles verified source IDs, ambiguous names, replacement, delete and undo
     const images = await start(page);
     await stub(page, images);
     await search(page);
-    const steam = result(page, "Amber Circuit · Steam");
-    await steam.first().click();
+    const steam = coverResult(page, first);
+    await steam.click();
     await expect(cards(page)).toHaveCount(1);
-    await steam.first().click();
+    await steam.click();
     await expect(page.locator("#status")).toContainText("已在榜单中");
     const before = await card(page, "Amber Circuit").locator("img").getAttribute("src");
     choose(page);
-    await steam.nth(1).click();
+    await coverResult(page, alternate).click();
     await expect(page.locator("#status")).toContainText("已更换封面");
     await expect(card(page, "Amber Circuit").locator("img")).not.toHaveAttribute("src", before);
-    const cross = result(page, "Amber Circuit · SteamGridDB");
+    const cross = coverResult(page, sameName);
     choose(page, "1");
     await cross.click();
     await expect(page.locator("#status")).toContainText("已更换封面");
@@ -252,7 +254,7 @@ test("cancelling cover replacement restores an empty search without changing the
     const images = await start(page);
     await stub(page, images);
     await search(page);
-    await result(page, "Amber Circuit · Steam").first().click();
+    await coverResult(page, first).click();
     const game = card(page, "Amber Circuit");
     await expect(game).toBeVisible();
     const originalCover = await game.locator("img").getAttribute("src");
@@ -308,7 +310,7 @@ test("supports keyboard, pointer drag, and touch-friendly move controls on a nar
     const images = await start(page);
     await stub(page, images);
     await search(page);
-    await result(page, "Amber Circuit · Steam").first().click();
+    await coverResult(page, first).click();
     await expect(cards(page)).toHaveCount(1);
     await result(page, "月港列车").click();
     await expect(cards(page)).toHaveCount(2);
@@ -346,12 +348,11 @@ test("supports keyboard, pointer drag, and touch-friendly move controls on a nar
     await expect(cards(page)).toHaveCount(2);
 });
 
-test("shows source timeout, missing key, failed image, empty search and network error independently", async ({page}) => {
+test("keeps matches visible when some results fail and reports empty searches", async ({page}) => {
     const images = await start(page);
     await stub(page, images);
     await search(page, "fail");
-    await expect(page.locator("#search-results")).toContainText("请求超时");
-    await expect(page.locator("#search-results")).toContainText("未配置 API Key");
+    await expect(page.locator("#search-note")).toContainText("部分封面暂时无法获取");
     const item = result(page, "Missing image");
     await expect(item.locator("[data-missing=true]")).toBeVisible();
     choose(page);
@@ -492,11 +493,9 @@ test("live lookup can add an actual Steam cover and export it locally", async ({
     await page.goto("/");
     await expect(page.locator("#status")).toContainText("空榜单");
     await search(page, "Elden Ring");
-    const steam = page.locator(".provider").filter({has: page.getByRole("heading", {name: "Steam", exact: true})});
-    const bangumi = page.locator(".provider").filter({has: page.getByRole("heading", {name: "Bangumi", exact: true})});
-    await expect(steam.locator(".result-item").first()).toBeVisible();
-    await expect(bangumi.locator(".result-item").first()).toBeVisible();
-    await steam.locator(".result-item").first().click();
+    const firstMatch = page.locator("#search-results .result-item").first();
+    await expect(firstMatch).toBeVisible();
+    await firstMatch.click();
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).first().locator("img")).toHaveAttribute("src", /^data:image\//);
     await page.locator(".card-button").first().press("ArrowDown");
@@ -571,11 +570,31 @@ test("searches only on submit and discards stale results when the field is empti
     }
 });
 
+test("unifies results, ranks exact multilingual titles first and deduplicates cover links", async ({page}) => {
+    await stub(page, await start(page));
+    await page.setViewportSize({width: 320, height: 760});
+    await page.route(url => url.pathname === "/search" && url.searchParams.get("q") === "琥珀小说",
+        route => route.fulfill({json: {sources: {
+            steam: {state: "ok", results: [first]},
+            bangumi: {state: "ok", results: [second]},
+            sgdb: {state: "ok", results: [{...sameName, url: first.url}]},
+            vndb: {state: "ok", results: [
+                {...third, source: "vndb", sourceId: "v42", name: "Amber Novel", alias: "琥珀小说"},
+            ]},
+        }}}));
+    await search(page, "琥珀小说");
+    const matches = page.locator("#search-results");
+    await expect(matches.getByRole("button")).toHaveCount(3);
+    await expect(matches.getByRole("button").first()).toHaveAccessibleName("Amber Novel · 琥珀小说 · 2025-08-11");
+    await expect(matches.getByRole("heading")).toHaveCount(0);
+    await expect(matches).not.toContainText(/Steam|Bangumi|VNDB/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test("adds a VNDB cover and restores the saved board", async ({page}) => {
     await stub(page, await start(page));
     await search(page, "vn-only");
-    const group = page.locator(".provider").filter({has: page.getByRole("heading", {name: "VNDB", exact: true})});
-    await group.getByRole("button", {name: /琥珀小说 · 琥珀ノベル · VNDB/}).click();
+    await result(page, "琥珀小说 · 琥珀ノベル").click();
     await expect(card(page, "琥珀小说")).toBeVisible();
     await page.reload();
     await expect(card(page, "琥珀小说").locator("img")).toBeVisible();
